@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact · Manan Psychotherapy &amp; Counselling</title>
+<meta name="description" content="Private psychotherapy and counselling in HSR Layout, Bengaluru and online, with Nani Gopal Das.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+
+<main class="container-x section">
+  <p class="text-coral fw-medium mb-2">Contact</p>
+  <h1 style="font-size:clamp(36px,5vw,56px)" class="mb-3">Reach out the way that suits you</h1>
+  <p class="text-soft mb-5" style="max-width:640px">Every message is read personally and kept confidential.</p>
+  <div class="row g-3 mb-5">
+    <div class="col-6 col-lg"><a class="card-p d-block h-100 text-decoration-none text-white" href="book.html"><i class="bi bi-calendar3 text-coral fs-3"></i><b class="d-block mt-2">Book</b><span class="text-mute small">Pick a slot</span></a></div>
+    <div class="col-6 col-lg"><a class="card-p d-block h-100 text-decoration-none text-white" href="#message"><i class="bi bi-envelope text-coral fs-3"></i><b class="d-block mt-2">Message</b><span class="text-mute small">Private form</span></a></div>
+    <div class="col-6 col-lg"><a class="card-p d-block h-100 text-decoration-none text-white" href="#video"><i class="bi bi-camera-video text-coral fs-3"></i><b class="d-block mt-2">Video session</b><span class="text-mute small">Request a call</span></a></div>
+    <div class="col-6 col-lg"><a class="card-p d-block h-100 text-decoration-none text-white" data-c="tel" href="tel:+916290233048"><i class="bi bi-telephone text-coral fs-3"></i><b class="d-block mt-2">Call</b><span class="text-mute small" data-c="phone">+91 62902 33048</span></a></div>
+    <div class="col-12 col-lg"><a class="card-p d-block h-100 text-decoration-none text-white" data-c="wa" href="https://wa.me/916290233048" target="_blank" rel="noopener"><i class="bi bi-whatsapp text-coral fs-3"></i><b class="d-block mt-2">WhatsApp</b><span class="text-mute small">Chat now</span></a></div>
+  </div>
+  <div id="calendly" class="mb-4"></div>
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <form id="message" class="card-d h-100" style="scroll-margin-top:90px" novalidate>
+        <h2 class="h4">Send a message</h2>
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label" for="mName">Name</label><input class="form-control" id="mName" required></div>
+          <div class="col-sm-6"><label class="form-label" for="mPhone">Phone</label><input class="form-control" id="mPhone" inputmode="tel"></div>
+          <div class="col-12"><label class="form-label" for="mEmail">Email</label><input class="form-control" id="mEmail" type="email" required></div>
+          <div class="col-12"><label class="form-label" for="mTopic">Topic</label><select class="form-select" id="mTopic"></select></div>
+          <div class="col-12"><label class="form-label" for="mBody">Message</label><textarea class="form-control" id="mBody" required></textarea></div>
+          <div class="col-12 form-check ms-1"><input class="form-check-input" type="checkbox" id="mOk" required><label class="form-check-label small text-soft" for="mOk">I agree to the <a href="legal.html#privacy">privacy policy</a> and understand this is not an emergency service.</label></div>
+        </div>
+        <button class="btn btn-coral mt-3" type="submit">Send message</button>
+        <div class="small mt-2" id="mMsg" role="status"></div>
+      </form>
+    </div>
+    <div class="col-lg-6">
+      <form id="video" class="card-d h-100" style="scroll-margin-top:90px" novalidate>
+        <h2 class="h4">Request a video session</h2>
+        <div class="row g-3">
+          <div class="col-sm-6"><label class="form-label" for="vName">Name</label><input class="form-control" id="vName" required></div>
+          <div class="col-sm-6"><label class="form-label" for="vPhone">Phone / WhatsApp</label><input class="form-control" id="vPhone" inputmode="tel" required></div>
+          <div class="col-12"><label class="form-label" for="vEmail">Email</label><input class="form-control" id="vEmail" type="email" required></div>
+          <div class="col-sm-6"><label class="form-label" for="vWhen">Preferred time</label><select class="form-select" id="vWhen"><option>Mornings</option><option>Afternoons</option><option>Evenings after 7 pm</option><option>Weekends</option></select></div>
+          <div class="col-sm-6"><label class="form-label" for="vLang">Language</label><select class="form-select" id="vLang"><option>English</option><option>Hindi</option><option>Bengali</option><option>Other</option></select></div>
+          <div class="col-12"><label class="form-label" for="vNote">What would you like help with?</label><textarea class="form-control" id="vNote"></textarea></div>
+          <div class="col-12 form-check ms-1"><input class="form-check-input" type="checkbox" id="vOk" required><label class="form-check-label small text-soft" for="vOk">I agree to the <a href="legal.html#privacy">privacy policy</a>.</label></div>
+        </div>
+        <button class="btn btn-sky mt-3" type="submit">Request video session</button>
+        <div class="small mt-2" id="vMsg" role="status"></div>
+      </form>
+    </div>
+  </div>
+  <div class="row g-4 mt-2">
+    <div class="col-lg-7"><img data-img="connect" src="assets/img/session.jpg" alt="Consultation room" class="img-cover" style="height:280px"></div>
+    <div class="col-lg-5"><div class="card-d h-100"><h2 class="h5">Visit the office</h2><p class="text-soft" data-c="address"></p><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=BHIVE+Premium+HSR+Sector+6+L-148+5th+Main+Road+HSR+Layout+Bengaluru">Open in Google Maps</a><p class="small text-mute mt-3 mb-0">In-person sessions by appointment only.</p></div></div>
+  </div>
+</main>
+<script src="assets/js/config.js"></script>
+<script>if (window.MANAN_CONFIG && MANAN_CONFIG.supabaseUrl) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/notify.js"></script>
+<script>
+(async () => {
+const u = await UI.header('connect.html'); await UI.footer();
+
+const s = await DB.settings();
+UI.$('#mTopic').innerHTML = ['General question', ...CONTENT.concerns.map(c => c.t)].map(t => `<option>${UI.esc(t)}</option>`).join('');
+if (s.calendly_url) UI.$('#calendly').innerHTML = `<div class="card-p d-flex flex-wrap justify-content-between align-items-center gap-2"><span>Prefer Calendly? Book directly on his Calendly page.</span><a class="btn btn-sky btn-sm" target="_blank" rel="noopener" href="${UI.esc(s.calendly_url)}">Open Calendly</a></div>`;
+if (u) { ['mName','vName'].forEach(i => UI.$('#'+i).value = u.name || ''); ['mEmail','vEmail'].forEach(i => UI.$('#'+i).value = u.email || ''); ['mPhone','vPhone'].forEach(i => UI.$('#'+i).value = u.phone || ''); }
+function valid(form) { let ok = true; UI.$$('[required]', form).forEach(el => { const bad = el.type === 'checkbox' ? !el.checked : !el.value.trim() || (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(el.value)); el.classList.toggle('is-invalid', bad); if (bad) ok = false; }); return ok; }
+async function send(form, msgEl, row, okText) {
+  const btn = form.querySelector('button[type=submit]');
+  if (!valid(form)) { msgEl.innerHTML = '<span class="text-coral">Please fill in the highlighted fields.</span>'; return; }
+  UI.setBusy(btn, true, 'Sending');
+  try {
+    await DB.insert('queries', { ...row, user_id: u ? u.id : null, status: 'New' });
+    if (u) DB.log(u.id, row.type === 'video' ? 'Requested a video session' : 'Sent a message');
+    UI.notifyEmail('New ' + row.type + ' from ' + row.name, JSON.stringify(row.data, null, 2));
+    form.reset(); msgEl.innerHTML = '<span class="text-sky">' + okText + '</span>';
+  } catch (e) { msgEl.innerHTML = '<span class="text-coral">Could not send: ' + UI.esc(e.message) + '</span>'; }
+  UI.setBusy(btn, false);
+}
+UI.$('#message').onsubmit = (e) => { e.preventDefault(); send(e.target, UI.$('#mMsg'), { type: 'message', name: UI.$('#mName').value.trim(), email: UI.$('#mEmail').value.trim(), phone: UI.$('#mPhone').value.trim(), data: { topic: UI.$('#mTopic').value, note: UI.$('#mBody').value.trim() } }, 'Thank you. Your message has been sent; expect a reply within one working day.'); };
+UI.$('#video').onsubmit = (e) => { e.preventDefault(); send(e.target, UI.$('#vMsg'), { type: 'video', name: UI.$('#vName').value.trim(), email: UI.$('#vEmail').value.trim(), phone: UI.$('#vPhone').value.trim(), data: { preferred: UI.$('#vWhen').value, language: UI.$('#vLang').value, note: UI.$('#vNote').value.trim() } }, 'Request received. You will get a confirmed time and a secure link shortly.'); };
+if (location.hash) { const el = document.querySelector(location.hash); if (el) setTimeout(() => el.scrollIntoView(), 50); }
+
+})();
+</script>
+</body>
+</html>

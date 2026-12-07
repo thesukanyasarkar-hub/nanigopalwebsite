@@ -1,0 +1,10 @@
+{
+  "name": "manan-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Manan Psychotherapy & Counselling — website, client area and admin dashboard",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}

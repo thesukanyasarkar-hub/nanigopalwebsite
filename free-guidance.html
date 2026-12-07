@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free guidance call · Manan Psychotherapy &amp; Counselling</title>
+<meta name="description" content="Private psychotherapy and counselling in HSR Layout, Bengaluru and online, with Nani Gopal Das.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+
+<main class="container-x section">
+  <div class="row g-5">
+    <aside class="col-lg-5">
+      <span class="pill pill-new" style="font-size:14px;padding:6px 12px">Free · <span data-c="mins">15</span> minutes</span>
+      <h1 style="font-size:clamp(36px,5vw,52px)" class="mt-3">Get a free guidance call</h1>
+      <p class="text-soft fs-5">Answer a few private questions. Nani Gopal Das reads every response and calls you back to suggest the right next step, at no cost.</p>
+      <img data-img="guidance" src="assets/img/session.jpg" alt="" class="img-cover my-4" style="height:220px">
+      <div class="d-flex flex-column gap-2">
+        <div class="card-p py-3"><b>Private.</b> <span class="text-soft">Only the therapist sees your answers.</span></div>
+        <div class="card-p py-3"><b>Saved to your account.</b> <span class="text-soft">Track your request, chat and book from one place.</span></div>
+        <div class="card-p py-3"><b>Callback within one working day</b> <span class="text-soft">by phone, WhatsApp or video.</span></div>
+      </div>
+    </aside>
+    <section class="col-lg-7"><div class="card-d p-4 p-lg-5">
+      <div class="d-flex gap-1 mb-4" id="bars" aria-hidden="true"></div>
+      <div id="stage" aria-live="polite"></div>
+      <div class="d-flex justify-content-between mt-4" id="nav">
+        <button class="btn btn-ghost" id="back" type="button">Back</button>
+        <button class="btn btn-coral" id="next" type="button">Next</button>
+      </div>
+      <div class="small mt-2" id="msg" role="status"></div>
+    </div></section>
+  </div>
+</main>
+<script src="assets/js/config.js"></script>
+<script>if (window.MANAN_CONFIG && MANAN_CONFIG.supabaseUrl) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/notify.js"></script>
+<script>
+(async () => {
+const u = await UI.header(''); await UI.footer();
+
+const { esc } = UI;
+const Q = [
+  { k: 'for', q: 'Who is the support for?', o: ['Myself', 'My partner and me', 'My child or teenager', 'A parent or elderly relative'] },
+  { k: 'concerns', q: 'What would you like help with?', hint: 'Choose all that apply.', multi: true, o: ['Stress or anxiety', 'Low mood or depression', 'Work or job worries', 'A legal matter', 'Relationship or marriage', 'Studies or exams', 'Memory or ageing', 'Something else'] },
+  { k: 'duration', q: 'How long has this been going on?', o: ['Less than a month', '1 to 6 months', '6 to 12 months', 'More than a year'] },
+  { k: 'impact', q: 'How much is it affecting daily life?', hint: 'Sleep, work, relationships.', o: ['A little', 'Quite a lot', 'Very much'] },
+  { k: 'safety', q: 'Are you having thoughts of harming yourself or ending your life?', hint: 'This helps us respond safely. Your answer is private.', o: ['No', 'Sometimes', 'Yes'] },
+  { k: 'before', q: 'Have you had therapy before?', o: ['No, this is my first time', 'Yes, in the past', 'Yes, currently'] },
+  { k: 'mode', q: 'How would you like the guidance call?', o: ['Phone call', 'WhatsApp', 'Video call', 'In person at HSR Layout'] },
+  { k: 'language', q: 'Which language is easiest for you?', o: ['English', 'Hindi', 'Bengali', 'Other'] }
+];
+const A = {}; let step = 0; const N = Q.length;
+const total = u ? N + 1 : N + 1;
+function bars() { UI.$('#bars').innerHTML = Array.from({ length: total + 1 }, (_, i) => `<div style="flex:1;height:6px;border-radius:3px;background:${i <= step ? 'var(--coral)' : '#24414f'}"></div>`).join(''); }
+function draw() {
+  bars(); const st = UI.$('#stage'); UI.$('#msg').textContent = '';
+  UI.$('#back').style.visibility = step === 0 ? 'hidden' : 'visible';
+  if (step < N) {
+    const q = Q[step]; const cur = A[q.k] || (q.multi ? [] : '');
+    st.innerHTML = `<p class="text-sky small mb-1">Question ${step + 1} of ${N}</p><h2 class="h3 text-white">${esc(q.q)}</h2>${q.hint ? `<p class="text-soft">${esc(q.hint)}</p>` : ''}<div class="d-flex flex-column gap-2 mt-3" role="${q.multi ? 'group' : 'radiogroup'}">${q.o.map(o => { const on = q.multi ? cur.includes(o) : cur === o; return `<button type="button" class="opt${on ? ' on' : ''}" aria-pressed="${on}" data-o="${esc(o)}"><i class="bi ${q.multi ? (on ? 'bi-check-square-fill' : 'bi-square') : (on ? 'bi-check-circle-fill' : 'bi-circle')} me-2"></i>${esc(o)}</button>`; }).join('')}</div>${q.k === 'safety' && (A.safety === 'Yes' || A.safety === 'Sometimes') ? '<div class="card-p mt-3" style="border-color:var(--coral)"><b>You deserve support right now.</b> If you might act on these thoughts, call <b>Tele-MANAS 14416</b> (free, 24×7) or <b>112</b>, or go to the nearest emergency department. You can still finish this form and we will call you back as a priority.</div>' : ''}`;
+    UI.$$('.opt', st).forEach(b => b.onclick = () => { const o = b.dataset.o; if (q.multi) { const s = new Set(A[q.k] || []); s.has(o) ? s.delete(o) : s.add(o); A[q.k] = [...s]; draw(); } else { A[q.k] = o; draw(); if (q.k !== 'safety' || o === 'No') setTimeout(() => { if (step < N) { step++; draw(); } }, 250); } });
+    UI.$('#next').textContent = 'Next';
+  } else {
+    st.innerHTML = `<h2 class="h3">Where should we reach you?</h2><p class="text-mute">${u ? 'Signed in as ' + esc(u.email) + '.' : 'This creates your private account so you can track your request, chat and book.'}</p>
+    <div class="row g-3">
+      <div class="col-sm-6"><label class="form-label" for="fName">Your name</label><input class="form-control" id="fName" value="${esc(u ? u.name : '')}" required></div>
+      <div class="col-sm-6"><label class="form-label" for="fPhone">Phone / WhatsApp</label><input class="form-control" id="fPhone" inputmode="tel" value="${esc(u ? u.phone : '')}" required></div>
+      ${u ? '' : `<div class="col-sm-6"><label class="form-label" for="fEmail">Email</label><input class="form-control" id="fEmail" type="email" required></div><div class="col-sm-6"><label class="form-label" for="fPass">Create a password</label><input class="form-control" id="fPass" type="password" minlength="8" placeholder="At least 8 characters" required></div><div class="col-12 small text-mute">Already have an account? <a href="login.html?next=free-guidance.html">Sign in first</a>.</div>`}
+      <div class="col-12"><label class="form-label" for="fNote">Anything you'd like him to know? (optional)</label><textarea class="form-control" id="fNote"></textarea></div>
+      <div class="col-12 form-check ms-1"><input class="form-check-input" type="checkbox" id="fOk"><label class="form-check-label small text-soft" for="fOk">I agree to the <a href="legal.html#privacy">privacy policy</a> and understand this is not an emergency service.</label></div>
+    </div>`;
+    UI.$('#next').textContent = 'Submit request';
+  }
+}
+UI.$('#back').onclick = () => { if (step > 0) { step--; draw(); } };
+UI.$('#next').onclick = async () => {
+  if (step < N) { const q = Q[step]; const v = A[q.k]; if (!v || (q.multi && !v.length)) { UI.$('#msg').innerHTML = '<span class="text-coral">Please choose an option.</span>'; return; } step++; draw(); return; }
+  const g = (id) => { const el = UI.$('#' + id); return el ? el.value.trim() : ''; };
+  if (!g('fName') || !g('fPhone') || (!u && (!/^\S+@\S+\.\S+$/.test(g('fEmail')) || g('fPass').length < 8))) { UI.$('#msg').innerHTML = '<span class="text-coral">Please fill in your name, phone' + (u ? '' : ', a valid email and a password of 8+ characters') + '.</span>'; return; }
+  if (!UI.$('#fOk').checked) { UI.$('#msg').innerHTML = '<span class="text-coral">Please accept the privacy policy.</span>'; return; }
+  const btn = UI.$('#next'); UI.setBusy(btn, true, 'Submitting');
+  try {
+    let me = u;
+    if (!me) me = await DB.auth.signUp({ email: g('fEmail'), password: g('fPass'), name: g('fName'), phone: g('fPhone') });
+    else if (!me.phone) await DB.update('profiles', me.id, { phone: g('fPhone') });
+    const priority = A.safety && A.safety !== 'No';
+    await DB.insert('queries', { type: 'guidance', user_id: me.id, name: g('fName'), email: me.email, phone: g('fPhone'), status: 'New', priority, data: { ...A, note: g('fNote') } });
+    await DB.update('profiles', me.id, { client_status: 'New' });
+    DB.log(me.id, 'Submitted free guidance questionnaire');
+    UI.notifyEmail((priority ? 'PRIORITY: ' : '') + 'New free guidance request from ' + g('fName'), JSON.stringify(A, null, 2));
+    UI.$('#nav').classList.add('d-none'); UI.$('#bars').innerHTML = '';
+    UI.$('#stage').innerHTML = `<div class="text-center py-4"><div class="mx-auto mb-3 d-flex align-items-center justify-content-center" style="width:72px;height:72px;border-radius:50%;background:#1f4a3a"><i class="bi bi-check-lg fs-1" style="color:var(--mint)"></i></div><h2 class="h3">Thank you, ${esc(g('fName'))}.</h2><p class="text-soft">Your request is in. Expect a call or WhatsApp within one working day. You can also pick a time for your free call now.</p><div class="d-flex flex-wrap gap-2 justify-content-center"><a class="btn btn-coral" href="book.html?kind=free">Pick a time</a><a class="btn btn-ghost" href="account.html">Go to my account</a></div></div>`;
+  } catch (e) { UI.$('#msg').innerHTML = '<span class="text-coral">' + esc(e.message) + '</span>'; UI.setBusy(btn, false); }
+};
+draw();
+
+})();
+</script>
+</body>
+</html>

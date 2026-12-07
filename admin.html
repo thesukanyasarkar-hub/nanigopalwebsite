@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Manan Psychotherapy &amp; Counselling</title>
+<meta name="description" content="Private psychotherapy and counselling in HSR Layout, Bengaluru and online, with Nani Gopal Das.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+<script src="assets/js/config.js"></script>
+<script>if (window.MANAN_CONFIG && MANAN_CONFIG.supabaseUrl) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/notify.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+(async () => {
+
+const u = await UI.requireAuth(['admin', 'therapist']); if (!u) return;
+const { esc, $, $$, fmtDate, ago, ymd, parseYmd, MONTHS } = UI;
+const isAdmin = u.role === 'admin';
+if (u.notify && u.notify.push && Notify.permission() === 'granted') { Notify.registerSW(); Notify.watchAdmin(u); }
+const ALL = [
+  { id: 'overview', label: 'Overview', icon: 'bi-speedometer2' },
+  { id: 'inbox', label: 'Inbox', icon: 'bi-inbox' },
+  { id: 'pipeline', label: 'Client pipeline', icon: 'bi-kanban' },
+  { id: 'calendar', label: 'Calendar', icon: 'bi-calendar3' },
+  { id: 'clients', label: 'Clients', icon: 'bi-people' },
+  { id: 'blog', label: 'Blog', icon: 'bi-journal-text', admin: true },
+  { id: 'media', label: 'Site images', icon: 'bi-images', admin: true },
+  { id: 'team', label: 'Therapists', icon: 'bi-person-badge', admin: true },
+  { id: 'settings', label: 'Profile & settings', icon: 'bi-gear' }
+];
+const items = ALL.filter(i => isAdmin || !i.admin);
+const STAGES = ['New', 'Contacted', 'Free call done', 'Session booked', 'In therapy', 'Closed'];
+const TYPE = { guidance: 'Free guidance', video: 'Video request', message: 'Message' };
+const pill = (s) => `<span class="pill pill-${esc(String(s || '').toLowerCase().replace(/\s+/g, '-'))}">${esc(s)}</span>`;
+const todayS = ymd(new Date());
+const clientsOnly = async () => (await DB.list('profiles', { desc: true })).filter(p => p.role === 'client');
+
+async function badges() {
+  const q = await DB.list('queries'); const c = await DB.list('chats'); const b = await DB.list('bookings'); const a = isAdmin ? await DB.list('applications') : [];
+  shell.badge('inbox', q.filter(x => x.status === 'New').length + c.filter(x => x.unread_admin).length);
+  shell.badge('calendar', b.filter(x => x.status === 'pending').length);
+  shell.badge('team', a.filter(x => x.status === 'pending').length);
+}
+
+/* ---------- OVERVIEW ---------- */
+async function overview(el) {
+  const [q, b, cl, ch] = [await DB.list('queries', { desc: true }), await DB.list('bookings', { order: 'date' }), await clientsOnly(), await DB.list('chats')];
+  const waiting = q.filter(x => x.status === 'New');
+  const week = Date.now() - 7 * 864e5;
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return ymd(d); });
+  const per = days.map(d => q.filter(x => ymd(new Date(x.created_at)) === d).length); const mx = Math.max(1, ...per);
+  const src = {}; cl.forEach(p => { const k = p.source || 'Direct'; src[k] = (src[k] || 0) + 1; });
+  const srcArr = Object.entries(src).sort((a, b2) => b2[1] - a[1]).slice(0, 6); const tot = cl.length || 1;
+  const upcoming = b.filter(x => x.date >= todayS && x.status !== 'cancelled').slice(0, 6);
+  const h = new Date().getHours();
+  el.innerHTML = `<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4"><div><div class="text-mute">${new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1 class="h3 m-0">Good ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}. ${waiting.length ? waiting.length + (waiting.length === 1 ? ' person is' : ' people are') + ' waiting for a call back.' : 'Everyone has been contacted.'}</h1></div><a class="btn btn-coral btn-sm" href="#inbox">Open inbox</a></div>
+  ${Notify.permission() !== 'granted' || !(u.notify && u.notify.push) ? '<div class="card-p mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2"><span><i class="bi bi-bell me-2 text-coral"></i>Turn on desktop notifications to hear about new requests instantly.</span><a class="btn btn-sky btn-sm" href="#settings">Turn on</a></div>' : ''}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="kpi"><div class="text-mute small">Waiting for call back</div><div class="v">${waiting.length}</div><div class="small text-coral">${waiting.filter(x => x.priority).length ? waiting.filter(x => x.priority).length + ' priority' : '&nbsp;'}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi"><div class="text-mute small">Requests this week</div><div class="v">${q.filter(x => new Date(x.created_at) > week).length}</div><div class="small text-mute">all channels</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi"><div class="text-mute small">Upcoming bookings</div><div class="v">${b.filter(x => x.date >= todayS && x.status === 'confirmed').length}</div><div class="small" style="color:var(--amber)">${b.filter(x => x.status === 'pending').length} to confirm</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi"><div class="text-mute small">Registered clients</div><div class="v">${cl.length}</div><div class="small text-mute">${ch.filter(x => x.unread_admin).length} unread chats</div></div></div>
+  </div>
+  <div class="row g-3 mb-4">
+    <div class="col-xl-8"><div class="card-d h-100"><div class="d-flex justify-content-between mb-3"><b>New requests per day</b><span class="small text-mute">Last 14 days</span></div>
+      <div class="bars">${per.map((v, i) => `<div><span>${v || ''}</span><i style="height:${Math.round(v / mx * 100)}%;${i === 13 ? 'background:var(--coral)' : ''}"></i></div>`).join('')}</div>
+      <div class="d-flex justify-content-between small text-mute mt-1"><span>${fmtDate(days[0])}</span><span>Today</span></div></div></div>
+    <div class="col-xl-4"><div class="card-d h-100"><b class="d-block mb-3">Where clients come from</b>${srcArr.length ? srcArr.map(([k, v]) => `<div class="mb-2"><div class="d-flex justify-content-between small"><span>${esc(k)}</span><span class="text-mute">${Math.round(v / tot * 100)}%</span></div><div style="height:8px;background:#1a2c3a;border-radius:4px"><div style="height:8px;width:${Math.round(v / tot * 100)}%;background:var(--sky);border-radius:4px"></div></div></div>`).join('') : '<p class="text-mute small">No clients yet.</p>'}</div></div>
+  </div>
+  <div class="row g-3">
+    <div class="col-xl-8"><div class="card-d p-2" style="overflow-x:auto"><div class="d-flex justify-content-between p-2"><b>Latest requests</b><a href="#inbox" class="small">All →</a></div>
+      <table class="table-d" style="min-width:540px"><thead><tr><th>Received</th><th>Name</th><th>Type</th><th>Concern</th><th>Status</th></tr></thead><tbody>
+      ${q.slice(0, 7).map(x => `<tr class="clickable" data-go="#inbox/q:${x.id}"><td class="text-mute">${ago(x.created_at)}</td><td class="fw-medium">${x.priority ? '<i class="bi bi-exclamation-circle-fill text-coral me-1" title="Priority"></i>' : ''}${esc(x.name)}</td><td>${TYPE[x.type] || esc(x.type)}</td><td>${esc((x.data && (Array.isArray(x.data.concerns) ? x.data.concerns.join(', ') : x.data.topic || x.data.concern || '')) || '')}</td><td>${pill(x.status)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-mute">No requests yet.</td></tr>'}
+      </tbody></table></div></div>
+    <div class="col-xl-4"><div class="card-d h-100"><div class="d-flex justify-content-between mb-2"><b>Coming up</b><a class="small" href="#calendar">Calendar →</a></div>${upcoming.length ? upcoming.map(x => `<div class="d-flex gap-3 py-2" style="border-top:1px solid #1a2c3a"><div class="text-sky small" style="width:86px;flex:none">${fmtDate(x.date)}<br>${x.time}</div><div class="small"><b>${esc(x.name)}</b><div class="text-mute">${esc(x.kind)} · ${esc(x.mode)}</div>${pill(x.status)}</div></div>`).join('') : '<p class="text-mute small">Nothing booked.</p>'}</div></div>
+  </div>`;
+  $$('[data-go]', el).forEach(r => r.onclick = () => location.hash = r.dataset.go);
+}
+
+/* ---------- INBOX ---------- */
+let inboxState = { filter: 'All', sel: null };
+async function inbox(el) {
+  const part = location.hash.split('/')[1]; if (part) inboxState.sel = part;
+  el.innerHTML = `<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3"><h1 class="h3 m-0">Inbox</h1><div class="d-flex flex-wrap gap-1" id="flt"></div></div>
+  <div class="row g-3"><div class="col-xl-4"><div class="card-d p-0 overflow-hidden"><input class="form-control rounded-0 border-0 border-bottom" id="srch" placeholder="Search name, email, phone" aria-label="Search inbox" style="border-color:#1a2a36!important"><div id="list" style="max-height:72vh;overflow:auto"></div></div></div>
+  <div class="col-xl-8" id="detail"></div></div>`;
+  const F = ['All', 'Unread', 'Free guidance', 'Message', 'Video request', 'Chat'];
+  $('#flt', el).innerHTML = F.map(f => `<button class="chip py-1 px-3 small${f === inboxState.filter ? ' on' : ''}" data-f="${f}">${f}</button>`).join('');
+  $$('#flt button', el).forEach(b => b.onclick = () => { inboxState.filter = b.dataset.f; inbox(el); });
+  $('#srch', el).oninput = () => drawList(el);
+  await drawList(el); await drawDetail(el);
+}
+async function inboxItems() {
+  const q = await DB.list('queries', { desc: true }), c = await DB.list('chats', { order: 'updated_at', desc: true });
+  const it = q.map(x => ({ key: 'q:' + x.id, kind: TYPE[x.type] || x.type, name: x.name, email: x.email, phone: x.phone, when: x.created_at, unread: x.status === 'New', priority: x.priority, preview: (x.data && (x.data.note || x.data.topic)) || '', status: x.status, raw: x }))
+    .concat(c.map(x => ({ key: 'c:' + x.id, kind: 'Chat', name: x.name, email: '', phone: '', when: x.updated_at || x.created_at, unread: x.unread_admin, preview: x.last || '', raw: x })));
+  return it.sort((a, b) => (a.when < b.when ? 1 : -1));
+}
+async function drawList(el) {
+  const s = ($('#srch', el) || {}).value ? $('#srch', el).value.toLowerCase() : '';
+  const f = inboxState.filter;
+  let it = (await inboxItems()).filter(x => f === 'All' || (f === 'Unread' ? x.unread : x.kind === f)).filter(x => !s || (x.name + ' ' + x.email + ' ' + x.phone).toLowerCase().includes(s));
+  if (!inboxState.sel && it[0]) inboxState.sel = it[0].key;
+  const kc = { 'Free guidance': 'var(--coral)', Chat: 'var(--mint)', Message: 'var(--amber)', 'Video request': 'var(--lilac)' };
+  const list = $('#list', el); if (!list) return;
+  list.innerHTML = it.length ? it.map(x => `<button class="d-flex gap-2 w-100 text-start border-0 px-3 py-3" data-k="${x.key}" style="background:${x.key === inboxState.sel ? 'var(--panel)' : 'transparent'};color:var(--ink);border-top:1px solid #15242f!important"><span style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:8px;background:${x.unread ? 'var(--coral)' : 'transparent'}"></span><span class="flex-grow-1" style="min-width:0"><span class="d-flex justify-content-between gap-2"><b class="text-truncate">${x.priority ? '<i class="bi bi-exclamation-circle-fill text-coral me-1"></i>' : ''}${esc(x.name)}</b><small class="text-mute text-nowrap">${ago(x.when)}</small></span><small class="d-block" style="color:${kc[x.kind] || 'var(--sky)'}">${esc(x.kind)}${x.status ? ' · ' + esc(x.status) : ''}</small><small class="d-block text-mute text-truncate">${esc(x.preview)}</small></span></button>`).join('') : '<p class="text-mute p-3">Nothing here.</p>';
+  $$('[data-k]', list).forEach(b => b.onclick = () => { inboxState.sel = b.dataset.k; history.replaceState(null, '', '#inbox/' + b.dataset.k); drawList(el); drawDetail(el); });
+}
+async function drawDetail(el) {
+  const d = $('#detail', el); if (!d) return;
+  const key = inboxState.sel; if (!key) { d.innerHTML = '<div class="card-d text-mute">Select an item.</div>'; return; }
+  const [t, id] = key.split(':');
+  let q = null, c = null, prof = null;
+  if (t === 'q') { q = await DB.get('queries', id); if (!q) { d.innerHTML = '<div class="card-d text-mute">Not found.</div>'; return; } if (q.user_id) prof = await DB.get('profiles', q.user_id); c = q.user_id ? (await DB.list('chats', { eq: { user_id: q.user_id } }))[0] : null; }
+  else { c = await DB.get('chats', id); if (!c) return; prof = await DB.get('profiles', c.user_id); }
+  const label = { for: 'For', concerns: 'Concerns', duration: 'Since', impact: 'Impact on daily life', safety: 'Thoughts of self-harm', before: 'Therapy before', mode: 'Prefers', language: 'Language', note: 'Their words', topic: 'Topic', preferred: 'Preferred time', concern: 'Concern' };
+  const phone = (q && q.phone) || (prof && prof.phone) || '', email = (q && q.email) || (prof && prof.email) || '';
+  const act = prof ? (await DB.list('activity', { eq: { user_id: prof.id }, desc: true, limit: 8 })) : [];
+  const notesTxt = prof ? ((await DB.get('staff_notes', prof.id)) || {}).body || '' : '';
+  d.innerHTML = `<div class="row g-3"><div class="col-lg-7"><div class="card-d">
+    <div class="d-flex justify-content-between flex-wrap gap-2 mb-2"><div><div class="small text-sky">${q ? esc(TYPE[q.type] || q.type) + ' · ' + new Date(q.created_at).toLocaleString('en-IN') : 'Chat'}</div><h2 class="h4 m-0">${esc(q ? q.name : c.name)}</h2></div>
+    <div class="d-flex flex-wrap gap-1 align-items-start">${phone ? `<a class="btn btn-sky btn-sm" href="tel:${esc(phone.replace(/\s/g, ''))}"><i class="bi bi-telephone"></i> Call</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/${esc(phone.replace(/\D/g, ''))}"><i class="bi bi-whatsapp"></i></a>` : ''}${email ? `<a class="btn btn-ghost btn-sm" href="mailto:${esc(email)}"><i class="bi bi-envelope"></i></a>` : ''}${prof ? `<a class="btn btn-ghost btn-sm" href="#calendar/new:${prof.id}"><i class="bi bi-calendar-plus"></i> Book</a>` : ''}</div></div>
+    ${q && q.priority ? '<div class="card-p my-2" style="border-color:var(--coral)"><b class="text-coral">Priority:</b> they reported thoughts of self-harm. Call as soon as possible and share crisis numbers (Tele-MANAS 14416, 112).</div>' : ''}
+    ${q ? `<div class="mt-2">${Object.entries(q.data || {}).filter(([k, v]) => v && (!Array.isArray(v) || v.length)).map(([k, v]) => `<div class="d-flex justify-content-between gap-3 py-2 small" style="border-top:1px solid #1a2c3a"><span class="text-mute">${esc(label[k] || k)}</span><span class="text-end">${esc(Array.isArray(v) ? v.join(', ') : v)}</span></div>`).join('')}</div>
+    <div class="d-flex flex-wrap gap-2 align-items-center mt-3"><label class="small text-mute" for="qStatus">Status</label><select class="form-select form-select-sm w-auto" id="qStatus" style="min-height:36px">${['New', 'Contacted', 'Booked', 'Closed'].map(s => `<option${s === q.status ? ' selected' : ''}>${s}</option>`).join('')}</select></div>` : ''}
+    </div>
+    ${prof ? `<div class="card-d p-0 overflow-hidden mt-3 d-flex flex-column" style="height:420px"><div class="p-3 small text-mute" style="border-bottom:1px solid #1a2a36">Chat with ${esc(prof.name)} · goes to their account${prof.notify && prof.notify.push ? ' and desktop' : ''}</div><div class="chat-box flex-grow-1" id="thr"></div><form class="d-flex gap-2 p-2" id="rep" style="border-top:1px solid #1a2a36"><label class="visually-hidden" for="repIn">Reply</label><input class="form-control" id="repIn" placeholder="Write a reply…" autocomplete="off"><button class="btn btn-coral" type="submit">Send</button></form></div>` : '<div class="card-p mt-3 small text-mute">This person has no account (guest message). Reply by phone, WhatsApp or email.</div>'}
+  </div>
+  <div class="col-lg-5"><div class="card-d">
+    <div class="d-flex align-items-center gap-2 mb-3"><span id="pAv"></span><div><b>${esc(prof ? prof.name : q.name)}</b><div class="small text-mute">${prof ? 'Client since ' + new Date(prof.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : 'Guest'}</div></div></div>
+    <div class="small d-grid gap-1" style="grid-template-columns:auto 1fr;column-gap:12px"><span class="text-mute">Phone</span><span>${esc(phone || '-')}</span><span class="text-mute">Email</span><span class="text-break">${esc(email || '-')}</span>${prof ? `<span class="text-mute">Came from</span><span>${esc(prof.source || '-')}</span><span class="text-mute">Last active</span><span>${ago(prof.last_seen)}</span><span class="text-mute">Stage</span><span>${esc(prof.client_status || '-')}</span>` : ''}</div>
+    ${prof ? `<b class="d-block mt-3 mb-1 small">Activity</b>${act.map(a => `<div class="d-flex gap-2 small py-1"><span class="text-mute" style="width:70px;flex:none">${ago(a.created_at)}</span><span>${esc(a.event)}</span></div>`).join('') || '<div class="small text-mute">No activity yet.</div>'}
+    <label class="form-label mt-3 small" for="notes">Private notes (only staff see these)</label><textarea class="form-control" id="notes" rows="4">${esc(notesTxt)}</textarea><button class="btn btn-ghost btn-sm mt-2" id="saveNotes">Save notes</button><span class="small ms-2" id="nMsg"></span>` : ''}
+  </div></div></div>`;
+  if (prof) App.avatar($('#pAv', d), prof, 44);
+  if (q) $('#qStatus', d).onchange = async (e) => { await DB.update('queries', q.id, { status: e.target.value }); if (prof && e.target.value === 'Contacted' && (prof.client_status || 'New') === 'New') await DB.update('profiles', prof.id, { client_status: 'Contacted' }); drawList(el); badges(); };
+  if (q && q.status === 'New') { /* opening does not change status; staff set it */ }
+  if (prof) {
+    $('#saveNotes', d).onclick = async () => { await DB.upsert('staff_notes', { id: prof.id, body: $('#notes', d).value }); $('#nMsg', d).innerHTML = '<span class="text-sky">Saved</span>'; };
+    const thr = $('#thr', d);
+    const drawThr = async () => {
+      const ms = c ? await DB.list('messages', { eq: { chat_id: c.id } }) : [];
+      thr.innerHTML = ms.length ? ms.map(m => `<div class="bubble ${m.sender === 'admin' ? 'me' : 'them'}">${esc(m.body)}<small>${ago(m.created_at)}</small></div>`).join('') : '<p class="text-mute text-center my-auto small">No messages yet. Start the conversation.</p>';
+      thr.scrollTop = thr.scrollHeight;
+      if (c && c.unread_admin) { await DB.update('chats', c.id, { unread_admin: false }); c.unread_admin = false; drawList(el); badges(); }
+    };
+    inboxState.drawThr = drawThr; inboxState.chatId = () => c && c.id;
+    $('#rep', d).onsubmit = async (e) => {
+      e.preventDefault(); const body = $('#repIn', d).value.trim(); if (!body) return; $('#repIn', d).value = '';
+      const at = new Date().toISOString();
+      if (!c) c = await DB.insert('chats', { user_id: prof.id, name: prof.name, unread_admin: false, unread_client: true, updated_at: at, last: body });
+      else await DB.update('chats', c.id, { unread_client: true, updated_at: at, last: body });
+      await DB.insert('messages', { chat_id: c.id, sender: 'admin', body });
+      if (q && q.status === 'New') { await DB.update('queries', q.id, { status: 'Contacted' }); }
+      drawThr(); drawList(el);
+    };
+    drawThr();
+  } else { inboxState.drawThr = null; }
+}
+
+/* ---------- PIPELINE ---------- */
+async function pipeline(el) {
+  const cl = await clientsOnly();
+  el.innerHTML = `<h1 class="h3">Client pipeline</h1><p class="text-mute">Each client moves left to right, from first contact to ongoing therapy.</p>
+  <div class="kanban">${STAGES.map((s, si) => { const cs = cl.filter(p => (p.client_status || 'New') === s); return `<div class="col-k"><div class="d-flex justify-content-between mb-2 px-1"><b>${s}</b><span class="text-mute small">${cs.length}</span></div>${cs.map(p => `<div class="kcard"><div class="d-flex justify-content-between"><b>${esc(p.name)}</b><small class="text-mute">${ago(p.last_seen)}</small></div><div class="small text-mute">${esc(p.source || '')}</div><div class="d-flex justify-content-between mt-2"><button class="btn btn-link btn-sm p-0 text-mute" ${si === 0 ? 'disabled' : ''} data-mv="${p.id}" data-to="${si - 1}" aria-label="Move back">←</button><a class="small" href="#clients/${p.id}">Open</a><button class="btn btn-link btn-sm p-0 text-coral" ${si === STAGES.length - 1 ? 'disabled' : ''} data-mv="${p.id}" data-to="${si + 1}" aria-label="Move forward">→</button></div></div>`).join('')}</div>`; }).join('')}</div>`;
+  $$('[data-mv]', el).forEach(b => b.onclick = async () => { await DB.update('profiles', b.dataset.mv, { client_status: STAGES[+b.dataset.to] }); DB.log(b.dataset.mv, 'Moved to ' + STAGES[+b.dataset.to]); pipeline(el); });
+}
+
+/* ---------- CALENDAR ---------- */
+let calView = new Date(); calView.setDate(1); let calSel = todayS;
+async function calendar(el) {
+  const part = location.hash.split('/')[1] || '';
+  const s = await DB.settings(); const av = s.availability;
+  const bk = (await DB.list('bookings', { order: 'time' })).filter(b => b.status !== 'cancelled' || b.date >= todayS);
+  const pending = bk.filter(b => b.status === 'pending').sort((a, b2) => (a.date + a.time > b2.date + b2.time ? 1 : -1));
+  const cl = await clientsOnly();
+  const start = calView.getDay(), days = new Date(calView.getFullYear(), calView.getMonth() + 1, 0).getDate();
+  let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="dow">${d}</div>`).join(''); for (let i = 0; i < start; i++) cells += '<span></span>';
+  for (let d = 1; d <= days; d++) { const ds = ymd(new Date(calView.getFullYear(), calView.getMonth(), d)); const n = bk.filter(b => b.date === ds && b.status !== 'cancelled').length; const work = av.days.includes(parseYmd(ds).getDay()) && !(av.blocked || []).includes(ds); cells += `<button type="button" class="${work ? 'avail' : ''}${ds === calSel ? ' sel' : ''}${ds === todayS ? ' today' : ''}" data-d="${ds}">${d}${n ? '<span class="dot"></span>' : ''}</button>`; }
+  const dayB = bk.filter(b => b.date === calSel);
+  const row = (b) => `<div class="card-p mb-2 py-3"><div class="d-flex justify-content-between flex-wrap gap-2"><div><b>${b.time} · ${esc(b.name)}</b> ${pill(b.status)}<div class="small text-mute">${esc(b.kind)} · ${esc(b.mode)}${b.note ? ' · "' + esc(b.note) + '"' : ''}</div></div><div class="d-flex flex-wrap gap-1">${b.status === 'pending' ? `<button class="btn btn-sky btn-sm" data-st="confirmed" data-id="${b.id}">Confirm</button>` : ''}${b.status !== 'cancelled' ? `<button class="btn btn-ghost btn-sm" data-st="cancelled" data-id="${b.id}">Cancel</button>` : ''}${b.status === 'confirmed' && b.date <= todayS ? `<button class="btn btn-ghost btn-sm" data-st="done" data-id="${b.id}">Mark done</button>` : ''}<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${UI.gcalLink(b)}" title="Add to Google Calendar"><i class="bi bi-calendar-plus"></i></a></div></div>${b.mode === 'Video call' && b.status !== 'cancelled' ? `<div class="d-flex gap-2 mt-2"><input class="form-control form-control-sm" style="min-height:34px" placeholder="Paste Google Meet / Zoom link" value="${esc(b.meet_link || '')}" data-link="${b.id}" aria-label="Video link"><button class="btn btn-ghost btn-sm" data-savelink="${b.id}">Save link</button></div>` : ''}</div>`;
+  const newFor = part.startsWith('new:') ? part.slice(4) : '';
+  el.innerHTML = `<h1 class="h3 mb-3">Calendar</h1>
+  <div class="row g-3">
+    <div class="col-xl-7"><div class="card-d">
+      <div class="d-flex justify-content-between align-items-center mb-3"><button class="btn btn-ghost btn-sm" id="cp" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button><b class="fs-5">${MONTHS[calView.getMonth()]} ${calView.getFullYear()}</b><button class="btn btn-ghost btn-sm" id="cn" aria-label="Next month"><i class="bi bi-chevron-right"></i></button></div>
+      <div class="cal" id="cal">${cells}</div>
+      <h2 class="h6 mt-4">${fmtDate(calSel)}</h2>${dayB.length ? dayB.map(row).join('') : '<p class="text-mute small">No bookings on this day.</p>'}
+    </div>
+    <form class="card-d mt-3" id="addB"><h2 class="h6">Add a booking for a client</h2><div class="row g-2">
+      <div class="col-md-6"><select class="form-select" id="abC" aria-label="Client">${cl.map(p => `<option value="${p.id}"${p.id === newFor ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="col-6 col-md-3"><input class="form-control" type="date" id="abD" value="${calSel}" aria-label="Date"></div>
+      <div class="col-6 col-md-3"><input class="form-control" type="time" id="abT" value="11:00" aria-label="Time"></div>
+      <div class="col-md-6"><select class="form-select" id="abK" aria-label="Type"><option>Therapy session</option><option>Free guidance call</option><option>Couple session</option></select></div>
+      <div class="col-md-6"><select class="form-select" id="abM" aria-label="Mode"><option>Video call</option><option>Phone call</option><option>WhatsApp</option><option>In person at HSR Layout</option></select></div>
+    </div><button class="btn btn-coral btn-sm mt-2" type="submit">Add as confirmed</button><span class="small ms-2" id="abMsg"></span></form>
+    </div>
+    <div class="col-xl-5">
+      <div class="card-d mb-3"><h2 class="h6">Waiting for confirmation (${pending.length})</h2>${pending.length ? pending.map(row).join('') : '<p class="text-mute small m-0">All caught up.</p>'}</div>
+      <form class="card-d" id="avF"><h2 class="h6">Availability for online booking</h2>
+        <div class="d-flex flex-wrap gap-1 mb-2">${UI.DAYS.map((d, i) => `<input type="checkbox" class="btn-check" id="ad${i}" ${av.days.includes(i) ? 'checked' : ''}><label class="chip py-1 px-3 small" for="ad${i}">${d}</label>`).join('')}</div>
+        <div class="row g-2"><div class="col-4"><label class="form-label small" for="avS">From</label><input class="form-control" type="time" id="avS" value="${av.start}"></div><div class="col-4"><label class="form-label small" for="avE">To</label><input class="form-control" type="time" id="avE" value="${av.end}"></div><div class="col-4"><label class="form-label small" for="avL">Slot (min)</label><select class="form-select" id="avL">${[30, 45, 60, 90].map(m => `<option${m === av.slot ? ' selected' : ''}>${m}</option>`).join('')}</select></div></div>
+        <label class="form-label small mt-2" for="avB">Days off (holidays, leave)</label>
+        <div class="d-flex gap-2"><input class="form-control" type="date" id="avB"><button class="btn btn-ghost btn-sm" type="button" id="avBAdd">Add</button></div>
+        <div class="d-flex flex-wrap gap-1 mt-2" id="blk">${(av.blocked || []).sort().map(b => `<span class="chip py-1 px-2 small">${fmtDate(b)} <button type="button" class="btn btn-link btn-sm p-0 text-mute" data-unb="${b}" aria-label="Remove">×</button></span>`).join('')}</div>
+        <label class="form-label small mt-3" for="calU">Calendly link (optional)</label><input class="form-control" id="calU" placeholder="https://calendly.com/your-name" value="${esc(s.calendly_url || '')}">
+        <button class="btn btn-coral btn-sm mt-3" type="submit">Save availability</button><span class="small ms-2" id="avMsg"></span>
+      </form>
+    </div>
+  </div>`;
+  $('#cp', el).onclick = () => { calView = new Date(calView.getFullYear(), calView.getMonth() - 1, 1); calendar(el); };
+  $('#cn', el).onclick = () => { calView = new Date(calView.getFullYear(), calView.getMonth() + 1, 1); calendar(el); };
+  $$('#cal button[data-d]', el).forEach(b => b.onclick = () => { calSel = b.dataset.d; calendar(el); });
+  $$('[data-st]', el).forEach(b => b.onclick = async () => { const bb = await DB.update('bookings', b.dataset.id, { status: b.dataset.st }); if (bb && bb.user_id) { DB.log(bb.user_id, 'Booking ' + b.dataset.st + ' (' + bb.date + ' ' + bb.time + ')'); if (b.dataset.st === 'confirmed') await DB.update('profiles', bb.user_id, { client_status: bb.kind === 'Free guidance call' ? 'Contacted' : 'Session booked' }).catch(() => {}); } calendar(el); badges(); });
+  $$('[data-savelink]', el).forEach(b => b.onclick = async () => { const id = b.dataset.savelink; await DB.update('bookings', id, { meet_link: $('[data-link="' + id + '"]', el).value.trim() }); UI.toast('Link saved', 'The client sees it in their bookings.'); });
+  $('#addB', el).onsubmit = async (e) => { e.preventDefault(); const p = cl.find(x => x.id === $('#abC', el).value); if (!p) return; await DB.insert('bookings', { user_id: p.id, name: p.name, date: $('#abD', el).value, time: $('#abT', el).value, kind: $('#abK', el).value, mode: $('#abM', el).value, status: 'confirmed', note: '' }); DB.log(p.id, 'Booked by therapist'); calSel = $('#abD', el).value; calendar(el); };
+  const curAv = { ...av, blocked: [...(av.blocked || [])] };
+  $('#avBAdd', el).onclick = async () => { const v = $('#avB', el).value; if (v && !curAv.blocked.includes(v)) { curAv.blocked.push(v); await DB.saveSettings({ availability: curAv }); calendar(el); } };
+  $$('[data-unb]', el).forEach(b => b.onclick = async () => { curAv.blocked = curAv.blocked.filter(x => x !== b.dataset.unb); await DB.saveSettings({ availability: curAv }); calendar(el); });
+  $('#avF', el).onsubmit = async (e) => { e.preventDefault(); const daysSel = UI.DAYS.map((_, i) => i).filter(i => $('#ad' + i, el).checked); if ($('#avS', el).value >= $('#avE', el).value) { $('#avMsg', el).innerHTML = '<span class="text-coral">"To" must be after "From".</span>'; return; } await DB.saveSettings({ availability: { ...curAv, days: daysSel, start: $('#avS', el).value, end: $('#avE', el).value, slot: +$('#avL', el).value }, calendly_url: $('#calU', el).value.trim() }); $('#avMsg', el).innerHTML = '<span class="text-sky">Saved. The booking page updates immediately.</span>'; };
+}
+
+/* ---------- CLIENTS ---------- */
+async function clients(el) {
+  const sel = location.hash.split('/')[1];
+  const all = (await DB.list('profiles', { desc: true })).filter(p => isAdmin || p.role === 'client');
+  const q = await DB.list('queries'), b = await DB.list('bookings');
+  el.innerHTML = `<div class="d-flex justify-content-between flex-wrap gap-2 mb-3"><h1 class="h3 m-0">Clients &amp; users</h1><div class="d-flex gap-2"><input class="form-control" id="cs" placeholder="Search" aria-label="Search users" style="min-height:40px;width:220px"><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button></div></div>
+  <div class="card-d p-2" style="overflow-x:auto"><table class="table-d" style="min-width:820px"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Came from</th><th>Joined</th><th>Last active</th><th>Stage</th><th>Requests</th><th>Bookings</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div id="cd" class="mt-3"></div>`;
+  const draw = () => { const s = $('#cs', el).value.toLowerCase(); $('#rows', el).innerHTML = all.filter(p => !s || (p.name + p.email + (p.phone || '')).toLowerCase().includes(s)).map(p => `<tr class="clickable${p.id === sel ? ' sel' : ''}" data-id="${p.id}"><td><b>${esc(p.name)}</b><div class="small text-mute">${esc(p.email)}</div></td><td>${esc(p.role)}</td><td>${esc(p.phone || '-')}</td><td>${esc(p.source || '-')}</td><td>${new Date(p.created_at).toLocaleDateString('en-IN')}</td><td>${ago(p.last_seen)}</td><td>${esc(p.client_status || '-')}</td><td>${q.filter(x => x.user_id === p.id).length}</td><td>${b.filter(x => x.user_id === p.id).length}</td></tr>`).join(''); $$('#rows tr', el).forEach(r => r.onclick = () => { location.hash = '#clients/' + r.dataset.id; }); };
+  $('#cs', el).oninput = draw; draw();
+  $('#csv', el).onclick = () => { const head = ['name', 'email', 'phone', 'role', 'source', 'joined', 'last_active', 'stage']; const csv = [head.join(',')].concat(all.map(p => [p.name, p.email, p.phone, p.role, p.source, p.created_at, p.last_seen, p.client_status].map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(','))).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'manan-clients.csv'; a.click(); };
+  if (sel) {
+    const p = all.find(x => x.id === sel); if (!p) return;
+    const act = await DB.list('activity', { eq: { user_id: p.id }, desc: true, limit: 15 });
+    const noteRow = (await DB.get('staff_notes', p.id)) || {};
+    const pq = q.filter(x => x.user_id === p.id), ch = (await DB.list('chats', { eq: { user_id: p.id } }))[0];
+    $('#cd', el).innerHTML = `<div class="card-d"><div class="d-flex justify-content-between flex-wrap gap-2"><div class="d-flex gap-2 align-items-center"><span id="cAv"></span><div><b class="fs-5">${esc(p.name)}</b><div class="small text-mute">${esc(p.email)} · ${esc(p.phone || '')}</div></div></div>
+    <div class="d-flex flex-wrap gap-1 align-items-center">${pq[0] ? `<a class="btn btn-ghost btn-sm" href="#inbox/q:${pq[0].id}">Open request</a>` : ''}${ch ? `<a class="btn btn-ghost btn-sm" href="#inbox/c:${ch.id}">Open chat</a>` : ''}<a class="btn btn-ghost btn-sm" href="#calendar/new:${p.id}">Book</a>
+    ${isAdmin && p.id !== u.id ? `<select class="form-select form-select-sm w-auto" id="role" style="min-height:34px" aria-label="Role">${['client', 'therapist', 'admin'].map(r => `<option${r === p.role ? ' selected' : ''}>${r}</option>`).join('')}</select>` : ''}</div></div>
+    <div class="row g-3 mt-1"><div class="col-md-6"><b class="small">Activity</b>${act.map(a => `<div class="d-flex gap-2 small py-1"><span class="text-mute" style="width:80px;flex:none">${ago(a.created_at)}</span><span>${esc(a.event)}</span></div>`).join('') || '<div class="small text-mute">No activity yet.</div>'}</div>
+    <div class="col-md-6"><label class="form-label small" for="cn2">Private notes</label><textarea class="form-control" id="cn2" rows="5">${esc(noteRow.body || '')}</textarea><button class="btn btn-ghost btn-sm mt-2" id="cnS">Save notes</button></div></div></div>`;
+    App.avatar($('#cAv', el), p, 44);
+    $('#cnS', el).onclick = async () => { await DB.upsert('staff_notes', { id: p.id, body: $('#cn2', el).value }); UI.toast('Notes saved'); };
+    const r = $('#role', el); if (r) r.onchange = async () => { await DB.update('profiles', p.id, { role: r.value }); UI.toast('Role updated', p.name + ' is now ' + r.value); };
+    $('#cd', el).scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+/* ---------- BLOG ---------- */
+async function blog(el) {
+  const editId = location.hash.split('/')[1];
+  const posts = await DB.list('posts', { desc: true });
+  if (editId) {
+    const p = editId === 'new' ? { title: '', slug: '', cat: '', excerpt: '', body: '', img: 'assets/img/session.jpg', published: false } : posts.find(x => x.id === editId);
+    if (!p) { location.hash = '#blog'; return; }
+    el.innerHTML = `<a href="#blog" class="small">← All posts</a><h1 class="h3 mt-2 mb-3">${editId === 'new' ? 'New post' : 'Edit post'}</h1>
+    <form class="row g-3" id="pf"><div class="col-lg-8"><div class="card-d">
+      <label class="form-label" for="pT">Title</label><input class="form-control" id="pT" value="${esc(p.title)}" required>
+      <div class="row g-2 mt-1"><div class="col-md-6"><label class="form-label" for="pS">Web address (slug)</label><input class="form-control" id="pS" value="${esc(p.slug)}" placeholder="auto from title"></div><div class="col-md-6"><label class="form-label" for="pC">Category</label><input class="form-control" id="pC" value="${esc(p.cat)}" placeholder="e.g. Work & stress"></div></div>
+      <label class="form-label mt-2" for="pE">Short summary</label><textarea class="form-control" id="pE" rows="2">${esc(p.excerpt)}</textarea>
+      <label class="form-label mt-2" for="pB">Article</label><textarea class="form-control" id="pB" rows="14" placeholder="Leave a blank line between paragraphs. Start lines with 1. 2. 3. for a numbered list.">${esc(p.body)}</textarea>
+    </div></div>
+    <div class="col-lg-4"><div class="card-d"><label class="form-label">Cover image</label><img id="pImg" src="${esc(p.img)}" alt="" class="img-cover mb-2" style="height:170px"><label class="btn btn-ghost btn-sm" for="pUp">Upload image</label><input type="file" accept="image/*" id="pUp" class="d-none">
+      <div class="d-flex flex-wrap gap-1 mt-2">${['session', 'job', 'couple', 'student', 'room', 'therapist'].map(n => `<button type="button" class="p-0 border-0 bg-transparent" data-lib="assets/img/${n}.jpg" aria-label="Use ${n} image"><img src="assets/img/${n}.jpg" alt="" style="width:52px;height:40px;object-fit:cover;border-radius:6px"></button>`).join('')}</div>
+      <div class="form-check form-switch mt-3"><input class="form-check-input" type="checkbox" id="pP" ${p.published ? 'checked' : ''}><label class="form-check-label" for="pP">Published</label></div>
+      <button class="btn btn-coral w-100 mt-3" type="submit">Save post</button><div class="small mt-2" id="pMsg"></div>
+      ${editId !== 'new' ? `<a class="btn btn-ghost btn-sm w-100 mt-2" target="_blank" href="post.html?slug=${encodeURIComponent(p.slug)}">View on site</a><button type="button" class="btn btn-ghost btn-sm w-100 mt-2" id="pDel" style="border-color:#7a3a44">Delete post</button>` : ''}
+    </div></div></form>`;
+    let img = p.img;
+    $('#pUp', el).onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $('#pMsg', el).textContent = 'Uploading…'; try { img = await DB.upload(f); $('#pImg', el).src = img; $('#pMsg', el).textContent = ''; } catch (err) { $('#pMsg', el).innerHTML = '<span class="text-coral">' + esc(err.message) + '</span>'; } };
+    $$('[data-lib]', el).forEach(b => b.onclick = () => { img = b.dataset.lib; $('#pImg', el).src = img; });
+    $('#pf', el).onsubmit = async (e) => {
+      e.preventDefault(); const title = $('#pT', el).value.trim(); if (!title) return;
+      const slug = ($('#pS', el).value.trim() || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const row = { title, slug, cat: $('#pC', el).value.trim() || 'General', excerpt: $('#pE', el).value.trim(), body: $('#pB', el).value, img, published: $('#pP', el).checked, author: u.name };
+      if (editId === 'new') { const n = await DB.insert('posts', row); location.hash = '#blog/' + n.id; } else { await DB.update('posts', p.id, row); $('#pMsg', el).innerHTML = '<span class="text-sky">Saved.</span>'; }
+    };
+    const del = $('#pDel', el); if (del) del.onclick = async () => { if (UI.confirmBox('Delete this post?')) { await DB.remove('posts', p.id); location.hash = '#blog'; } };
+    return;
+  }
+  el.innerHTML = `<div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 m-0">Blog</h1><a class="btn btn-coral btn-sm" href="#blog/new">+ New post</a></div>
+  <div class="card-d p-2" style="overflow-x:auto"><table class="table-d" style="min-width:600px"><thead><tr><th></th><th>Title</th><th>Category</th><th>Date</th><th>Status</th></tr></thead><tbody>${posts.map(p => `<tr class="clickable" data-id="${p.id}"><td style="width:70px"><img src="${esc(p.img)}" alt="" style="width:56px;height:40px;object-fit:cover;border-radius:6px"></td><td class="fw-medium">${esc(p.title)}</td><td>${esc(p.cat)}</td><td class="text-mute">${new Date(p.created_at).toLocaleDateString('en-IN')}</td><td>${p.published ? pill('Confirmed').replace('Confirmed', 'Published') : pill('Pending').replace('Pending', 'Draft')}</td></tr>`).join('') || '<tr><td colspan="5" class="text-mute">No posts yet.</td></tr>'}</tbody></table></div>`;
+  $$('tr[data-id]', el).forEach(r => r.onclick = () => location.hash = '#blog/' + r.dataset.id);
+}
+
+/* ---------- SITE IMAGES ---------- */
+async function media(el) {
+  const s = await DB.settings(); const D = DB.DEFAULT_SETTINGS.images;
+  const SLOTS = [['about', 'Therapist photo', 'Home page, About page and client chat'], ['approach', 'Approach section', 'Home page, "Proven approaches"'], ['connect', 'Contact / office photo', 'Home "Start" block and Contact page'], ['guidance', 'Free guidance page', 'Beside the questionnaire'], ['login', 'Sign-in page', 'Left panel of the login screen']];
+  el.innerHTML = `<h1 class="h3">Site images</h1><p class="text-mute">Replace any photo on the website. Changes go live instantly. Use JPG or PNG under 8 MB; portraits work best around 900 × 1200 px.</p>
+  <div class="row g-3">${SLOTS.map(([k, t, d]) => `<div class="col-md-6 col-xl-4"><div class="card-d media-slot h-100"><img src="${esc(s.images[k] || D[k])}" alt="" id="im-${k}" style="object-position:center 30%"><b class="d-block mt-2">${t}</b><div class="small text-mute mb-2">${d}</div><label class="btn btn-sky btn-sm" for="up-${k}">Replace</label><input type="file" accept="image/*" class="d-none" id="up-${k}" data-k="${k}"> <button class="btn btn-ghost btn-sm" data-reset="${k}">Reset</button><div class="small mt-1" id="ms-${k}"></div></div></div>`).join('')}</div>`;
+  $$('input[data-k]', el).forEach(inp => inp.onchange = async (e) => {
+    const k = inp.dataset.k, f = e.target.files[0]; if (!f) return; if (f.size > 8e6) { $('#ms-' + k, el).innerHTML = '<span class="text-coral">Under 8 MB please.</span>'; return; }
+    $('#ms-' + k, el).textContent = 'Uploading…';
+    try { const url = await DB.upload(f); const cur = await DB.settings(); await DB.saveSettings({ images: { ...cur.images, [k]: url } }); $('#im-' + k, el).src = url; $('#ms-' + k, el).innerHTML = '<span class="text-sky">Updated on the site.</span>'; }
+    catch (err) { $('#ms-' + k, el).innerHTML = '<span class="text-coral">' + esc(err.message) + '</span>'; }
+  });
+  $$('[data-reset]', el).forEach(b => b.onclick = async () => { const k = b.dataset.reset; const cur = await DB.settings(); await DB.saveSettings({ images: { ...cur.images, [k]: D[k] } }); $('#im-' + k, el).src = D[k]; });
+}
+
+/* ---------- THERAPISTS ---------- */
+async function team(el) {
+  const ap = await DB.list('applications', { desc: true }); const pr = await DB.list('profiles');
+  const th = pr.filter(p => p.role === 'therapist' || p.role === 'admin');
+  el.innerHTML = `<h1 class="h3">Therapists</h1><p class="text-mute">Review applications. Approving gives therapist access once they sign up with the same email.</p>
+  <h2 class="h6 mt-3">Team</h2><div class="row g-2 mb-4">${th.map(p => `<div class="col-md-6 col-xl-4"><div class="card-p d-flex gap-2 align-items-center"><span data-av="${p.id}"></span><div><b>${esc(p.name)}</b><div class="small text-mute">${esc(p.role)} · ${esc(p.email)}</div></div></div></div>`).join('')}</div>
+  <h2 class="h6">Applications</h2>${ap.map(a => `<div class="card-d mb-2"><div class="d-flex justify-content-between flex-wrap gap-2"><div><b>${esc(a.name)}</b> ${pill(a.status)}<div class="small text-mute">${esc(a.email)} · ${esc(a.phone)} · applied ${ago(a.created_at)}</div></div><div class="d-flex gap-1">${a.status === 'pending' ? `<button class="btn btn-sky btn-sm" data-ap="approved" data-id="${a.id}">Approve</button><button class="btn btn-ghost btn-sm" data-ap="rejected" data-id="${a.id}">Reject</button>` : ''}</div></div><div class="row g-2 small mt-1"><div class="col-md-6"><span class="text-mute">Qualification:</span> ${esc(a.degree)}</div><div class="col-md-6"><span class="text-mute">RCI no.:</span> ${esc(a.rci || '-')}</div><div class="col-md-6"><span class="text-mute">Experience:</span> ${esc(a.experience || '-')}</div><div class="col-md-6"><span class="text-mute">Languages:</span> ${esc(a.languages || '-')}</div><div class="col-12">${esc(a.about || '')}</div></div></div>`).join('') || '<p class="text-mute">No applications yet.</p>'}`;
+  th.forEach(p => App.avatar($('[data-av="' + p.id + '"]', el), p, 40));
+  $$('[data-ap]', el).forEach(b => b.onclick = async () => { const a = await DB.update('applications', b.dataset.id, { status: b.dataset.ap }); if (b.dataset.ap === 'approved') { const p = pr.find(x => x.email === (a.email || '').toLowerCase()); if (p) await DB.update('profiles', p.id, { role: 'therapist' }); UI.toast('Approved', p ? p.name + ' now has therapist access.' : 'Ask them to create an account with ' + a.email + ', then set their role to therapist under Clients.'); } team(el); badges(); });
+}
+
+/* ---------- SETTINGS ---------- */
+async function settings(el) {
+  const wrap = document.createElement('div'); el.innerHTML = ''; el.appendChild(wrap);
+  await App.Profile(wrap, u, {});
+  if (!isAdmin) return;
+  const s = await DB.settings(); const c = s.contact;
+  const f = document.createElement('form'); f.className = 'card-d mt-4';
+  f.innerHTML = `<h2 class="h5">Practice details shown on the website</h2><div class="row g-3">
+    <div class="col-md-4"><label class="form-label" for="sP">Phone</label><input class="form-control" id="sP" value="${esc(c.phone)}"></div>
+    <div class="col-md-4"><label class="form-label" for="sW">WhatsApp number (digits, with 91)</label><input class="form-control" id="sW" value="${esc(c.whatsapp)}"></div>
+    <div class="col-md-4"><label class="form-label" for="sE">Email</label><input class="form-control" id="sE" value="${esc(c.email)}"></div>
+    <div class="col-md-9"><label class="form-label" for="sA">Office address</label><input class="form-control" id="sA" value="${esc(c.address)}"></div>
+    <div class="col-md-3"><label class="form-label" for="sM">Free call length (min)</label><input class="form-control" type="number" min="5" max="60" id="sM" value="${esc(s.free_call_mins)}"></div>
+  </div><button class="btn btn-coral mt-3" type="submit">Save details</button><span class="small ms-2" id="sMsg"></span>
+  <hr class="my-4" style="border-color:#22384a"><div class="d-flex flex-wrap gap-2 align-items-center"><b class="me-2">Data</b><button type="button" class="btn btn-ghost btn-sm" id="exQ">Export all requests (CSV)</button><button type="button" class="btn btn-ghost btn-sm" id="exB">Export bookings (CSV)</button>${DB.mode === 'demo' ? '<button type="button" class="btn btn-ghost btn-sm" id="rst" style="border-color:#7a3a44">Reset demo data</button>' : ''}</div>`;
+  el.appendChild(f);
+  f.onsubmit = async (e) => { e.preventDefault(); await DB.saveSettings({ contact: { phone: $('#sP').value.trim(), whatsapp: $('#sW').value.replace(/\D/g, ''), email: $('#sE').value.trim(), address: $('#sA').value.trim() }, free_call_mins: +$('#sM').value || 15 }); $('#sMsg').innerHTML = '<span class="text-sky">Saved. The website shows the new details.</span>'; };
+  const dl = (name, rows) => { if (!rows.length) return UI.toast('Nothing to export'); const keys = Object.keys(rows[0]).filter(k => typeof rows[0][k] !== 'object' || rows[0][k] === null); const csv = [keys.join(',')].concat(rows.map(r => keys.map(k => '"' + String(r[k] == null ? '' : r[k]).replace(/"/g, '""') + '"').join(','))).join('\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name; a.click(); };
+  $('#exQ').onclick = async () => dl('manan-requests.csv', (await DB.list('queries', { desc: true })).map(q => ({ received: q.created_at, type: q.type, name: q.name, email: q.email, phone: q.phone, status: q.status, details: JSON.stringify(q.data) })));
+  $('#exB').onclick = async () => dl('manan-bookings.csv', await DB.list('bookings', { order: 'date' }));
+  const r = $('#rst'); if (r) r.onclick = () => { if (UI.confirmBox('Reset all demo data?')) { DB.resetDemo(); location.href = 'login.html'; } };
+}
+
+const routes = { overview, inbox, pipeline, calendar, clients, blog, media, team, settings };
+const shell = App.Shell({ user: u, homeLabel: isAdmin ? 'admin' : 'therapist', items, onRoute: (id, el) => { inboxState.drawThr = null; return routes[id](el); } });
+let t = null;
+DB.on((ev) => {
+  clearTimeout(t); t = setTimeout(async () => {
+    badges();
+    if (ev.local) return;
+    const r = (location.hash || '#overview').slice(1).split('/')[0];
+    const el = $('#view');
+    if (r === 'inbox') { if (ev.table === 'messages' && inboxState.drawThr && ev.row && inboxState.chatId && ev.row.chat_id === inboxState.chatId()) inboxState.drawThr(); drawList(el); }
+    else if (['overview', 'calendar', 'pipeline', 'clients', 'team'].includes(r) && !el.contains(document.activeElement)) shell.rerender();
+  }, 250);
+});
+badges();
+
+})();
+</script>
+</body>
+</html>

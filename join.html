@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join as a therapist · Manan Psychotherapy &amp; Counselling</title>
+<meta name="description" content="Private psychotherapy and counselling in HSR Layout, Bengaluru and online, with Nani Gopal Das.">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="stylesheet" href="assets/css/theme.css">
+</head>
+<body>
+
+<main class="container-x section">
+  <div class="row g-5">
+    <div class="col-lg-5">
+      <p class="text-coral fw-medium mb-2">For psychologists &amp; counsellors</p>
+      <h1 style="font-size:clamp(36px,5vw,52px)">Grow your practice with Manan</h1>
+      <p class="text-soft">The practice is opening to more therapists. We handle enquiries, bookings and reminders so you can focus on clients.</p>
+      <ul class="text-soft"><li>Your own profile page and booking calendar</li><li>Client matching from the intake questionnaire</li><li>Secure chat and session notes</li><li>Flexible hours, online or at HSR Layout</li></ul>
+      <p class="small text-mute">We ask for proof of qualifications and, where applicable, RCI registration.</p>
+    </div>
+    <div class="col-lg-7"><form class="card-d p-4" id="form" novalidate>
+      <h2 class="h4">Application</h2>
+      <div class="row g-3">
+        <div class="col-sm-6"><label class="form-label" for="aName">Full name</label><input class="form-control" id="aName" required></div>
+        <div class="col-sm-6"><label class="form-label" for="aEmail">Email</label><input class="form-control" id="aEmail" type="email" required></div>
+        <div class="col-sm-6"><label class="form-label" for="aPhone">Phone</label><input class="form-control" id="aPhone" required></div>
+        <div class="col-sm-6"><label class="form-label" for="aExp">Years of experience</label><input class="form-control" id="aExp"></div>
+        <div class="col-sm-6"><label class="form-label" for="aDeg">Highest qualification</label><input class="form-control" id="aDeg" required></div>
+        <div class="col-sm-6"><label class="form-label" for="aRci">RCI registration no. (if any)</label><input class="form-control" id="aRci"></div>
+        <div class="col-12"><label class="form-label" for="aLang">Languages</label><input class="form-control" id="aLang" placeholder="English, Hindi, Bengali…"></div>
+        <div class="col-12"><label class="form-label" for="aAbout">About your practice</label><textarea class="form-control" id="aAbout"></textarea></div>
+      </div>
+      <button class="btn btn-coral mt-3" type="submit">Submit application</button>
+      <div class="small mt-2" id="msg" role="status"></div>
+    </form></div>
+  </div>
+</main>
+<script src="assets/js/config.js"></script>
+<script>if (window.MANAN_CONFIG && MANAN_CONFIG.supabaseUrl) document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"><\/script>');</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js"></script>
+<script src="assets/js/store.js"></script>
+<script src="assets/js/content.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/notify.js"></script>
+<script>
+(async () => {
+const u = await UI.header(''); await UI.footer();
+
+UI.$('#form').onsubmit = async (e) => {
+  e.preventDefault(); const g = id => UI.$('#' + id).value.trim();
+  if (!g('aName') || !/^\S+@\S+\.\S+$/.test(g('aEmail')) || !g('aPhone') || !g('aDeg')) { UI.$('#msg').innerHTML = '<span class="text-coral">Please fill in name, email, phone and qualification.</span>'; return; }
+  const btn = e.target.querySelector('button'); UI.setBusy(btn, true, 'Submitting');
+  try {
+    await DB.insert('applications', { name: g('aName'), email: g('aEmail'), phone: g('aPhone'), experience: g('aExp'), degree: g('aDeg'), rci: g('aRci'), languages: g('aLang'), about: g('aAbout'), status: 'pending' });
+    UI.notifyEmail('New therapist application: ' + g('aName'), g('aDeg'));
+    e.target.innerHTML = '<h2 class="h4">Thank you</h2><p class="text-soft m-0">Your application has been received. We will be in touch within a week.</p>';
+  } catch (err) { UI.$('#msg').innerHTML = '<span class="text-coral">' + UI.esc(err.message) + '</span>'; UI.setBusy(btn, false); }
+};
+
+})();
+</script>
+</body>
+</html>
