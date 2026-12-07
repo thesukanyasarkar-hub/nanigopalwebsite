@@ -194,6 +194,13 @@ create policy "signed-in users upload" on storage.objects for insert to authenti
 drop policy if exists "public read media" on storage.objects;
 create policy "public read media" on storage.objects for select using (bucket_id = 'media');
 
+-- ---------- table permissions (new Supabase projects don't grant these automatically; RLS above still limits rows) ----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+grant execute on all functions in schema public to anon, authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;
+
 -- ---------- default site settings ----------
 insert into settings (id, images, contact, calendly_url, free_call_mins, availability) values ('site',
   '{"about":"assets/img/therapist.jpg","approach":"assets/img/room.jpg","connect":"assets/img/session.jpg","guidance":"assets/img/session.jpg","login":"assets/img/room.jpg"}',
