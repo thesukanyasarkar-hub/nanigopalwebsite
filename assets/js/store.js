@@ -187,6 +187,24 @@
   };
   Track.capture();
 
+  // In live mode, never let a failed read blank the page: log it, show one notice, return empty.
+  let warned = false;
+  function dbWarn(e) {
+    console.error('Database error:', e);
+    if (warned) return; warned = true;
+    const msg = (e && (e.message || e.hint || e.code)) || String(e);
+    const show = () => { const d = document.createElement('div'); d.className = 'demo-bar'; d.style.background = '#4a2a1a';
+      d.textContent = 'Database not reachable: ' + msg + '. Showing built-in content.'; document.body.prepend(d); };
+    document.body ? show() : document.addEventListener('DOMContentLoaded', show);
+  }
+  if (LIVE) {
+    const timed = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('the database took too long to answer')), ms))]);
+    const rl = live.list, rg = live.get;
+    live.list = async (...a) => { try { return await timed(rl(...a), 5000); } catch (e) { dbWarn(e); return []; } };
+    live.get = async (...a) => { try { return await timed(rg(...a), 5000); } catch (e) { dbWarn(e); return null; } };
+    const ru = live.auth.user;
+    live.auth.user = async () => { try { return await timed(ru(), 5000); } catch (e) { dbWarn(e); return null; } };
+  }
   const B = LIVE ? live : demo;
   let readyP = null;
   window.DB = {
@@ -204,12 +222,18 @@
     async busySlots() {
       // Taken slots, without exposing who booked them (live mode uses a secure database function).
       await window.DB.ready();
-      if (LIVE) { const { data, error } = await sb.rpc('busy_slots'); if (error) throw error; return data || []; }
+      if (LIVE) { try { const { data, error } = await Promise.race([sb.rpc('busy_slots'), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]); if (error) { dbWarn(error); return []; } return data || []; } catch (e) { dbWarn(e); return []; } }
       return load().bookings.filter((b) => b.status !== 'cancelled').map((b) => ({ date: b.date, time: b.time }));
     },
     async log(user_id, event) { try { await window.DB.insert('activity', { user_id, event }); } catch (e) {} },
-    async settings() { const s = await window.DB.get('settings', 'site'); return Object.assign({}, DEFAULT_SETTINGS, s || {}); },
-    async saveSettings(patch) { const s = await window.DB.settings(); return window.DB.upsert('settings', { ...s, ...patch, id: 'site' }); },
+    settings() { return (this._sp = this._sp || this._settings()); },
+    async _settings() {
+      let s = null; try { s = await window.DB.get('settings', 'site'); } catch (e) { s = null; }
+      const m = Object.assign({}, DEFAULT_SETTINGS, s || {});
+      ['images', 'contact', 'availability'].forEach((k) => { m[k] = Object.assign({}, DEFAULT_SETTINGS[k], (s && s[k]) || {}); });
+      return m;
+    },
+    async saveSettings(patch) { const s = await window.DB.settings(); const r = await window.DB.upsert('settings', { ...s, ...patch, id: 'site' }); this._sp = null; return r; },
     resetDemo() { safeLS.del(KEY); safeLS.del(SKEY); mem = null; },
     sha
   };

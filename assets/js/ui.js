@@ -50,6 +50,7 @@
   function confirmBox(msg) { try { return window.confirm(msg); } catch (e) { return true; } }
 
   async function footer() {
+    reveal();
     const s = await DB.settings(); const c = s.contact;
     const f = document.createElement('footer'); f.className = 'site-foot';
     f.innerHTML = `<div class="container-x py-5"><div class="row g-4">
