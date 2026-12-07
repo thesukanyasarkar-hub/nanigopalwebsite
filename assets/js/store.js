@@ -166,7 +166,23 @@
       async setNewPassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw error; }
     },
     subscribe() {
-      ['queries', 'bookings', 'messages', 'chats', 'profiles', 'applications'].forEach((t) => {
+      const tables = ['queries', 'bookings', 'messages', 'chats', 'profiles', 'applications'];
+      if (CFG.proxied) {
+        // Behind the /sb proxy websockets don't pass, so check for new rows every 15 seconds instead.
+        let since = new Date().toISOString();
+        setInterval(async () => {
+          if (document.hidden) return;
+          const { data: s } = await sb.auth.getSession().catch(() => ({ data: {} })); if (!s || !s.session) return;
+          const mark = new Date().toISOString();
+          for (const t of tables) {
+            const { data } = await sb.from(t).select('*').gt('created_at', since).order('created_at', { ascending: true }).limit(20);
+            (data || []).forEach((row) => emit({ table: t, op: 'insert', row }));
+          }
+          since = mark;
+        }, 15000);
+        return;
+      }
+      tables.forEach((t) => {
         sb.channel('rt-' + t).on('postgres_changes', { event: '*', schema: 'public', table: t }, (p) => {
           emit({ table: t, op: p.eventType.toLowerCase(), row: p.new && Object.keys(p.new).length ? p.new : p.old });
         }).subscribe();
