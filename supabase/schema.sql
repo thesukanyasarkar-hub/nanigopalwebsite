@@ -1,5 +1,5 @@
 -- Manan: Supabase schema with row-level security.
--- Run once in Supabase → SQL Editor. Then create the first admin (see README).
+-- Safe to run more than once in Supabase → SQL Editor. Then create the first admin (see README).
 
 create extension if not exists pgcrypto;
 
@@ -121,46 +121,77 @@ alter table applications enable row level security;
 alter table staff_notes enable row level security;
 alter table push_subs enable row level security;
 
+drop policy if exists "own or staff read profile" on profiles;
 create policy "own or staff read profile" on profiles for select using (id = auth.uid() or is_staff());
+drop policy if exists "own or admin update profile" on profiles;
 create policy "own or admin update profile" on profiles for update using (id = auth.uid() or is_admin());
 
+drop policy if exists "anyone can send a query" on queries;
 create policy "anyone can send a query" on queries for insert with check (user_id is null or user_id = auth.uid());
+drop policy if exists "own or staff read queries" on queries;
 create policy "own or staff read queries" on queries for select using (user_id = auth.uid() or is_staff());
+drop policy if exists "staff update queries" on queries;
 create policy "staff update queries" on queries for update using (is_staff());
 
+drop policy if exists "book for yourself" on bookings;
 create policy "book for yourself" on bookings for insert with check ((user_id = auth.uid() and status = 'pending') or is_staff());
+drop policy if exists "own or staff read bookings" on bookings;
 create policy "own or staff read bookings" on bookings for select using (user_id = auth.uid() or is_staff());
+drop policy if exists "own or staff update bookings" on bookings;
 create policy "own or staff update bookings" on bookings for update using (user_id = auth.uid() or is_staff());
 
+drop policy if exists "own chat create" on chats;
 create policy "own chat create" on chats for insert with check (user_id = auth.uid() or is_staff());
+drop policy if exists "own or staff read chats" on chats;
 create policy "own or staff read chats" on chats for select using (user_id = auth.uid() or is_staff());
+drop policy if exists "own or staff update chats" on chats;
 create policy "own or staff update chats" on chats for update using (user_id = auth.uid() or is_staff());
 
+drop policy if exists "read messages in own chat" on messages;
 create policy "read messages in own chat" on messages for select using (is_staff() or exists (select 1 from chats c where c.id = chat_id and c.user_id = auth.uid()));
+drop policy if exists "client writes in own chat" on messages;
 create policy "client writes in own chat" on messages for insert with check (
   (sender = 'client' and exists (select 1 from chats c where c.id = chat_id and c.user_id = auth.uid())) or (sender = 'admin' and is_staff()));
 
+drop policy if exists "public reads published posts" on posts;
 create policy "public reads published posts" on posts for select using (published or is_staff());
+drop policy if exists "admin writes posts" on posts;
 create policy "admin writes posts" on posts for all using (is_admin()) with check (is_admin());
 
+drop policy if exists "public reads settings" on settings;
 create policy "public reads settings" on settings for select using (true);
+drop policy if exists "admin writes settings" on settings;
 create policy "admin writes settings" on settings for all using (is_admin()) with check (is_admin());
 
+drop policy if exists "log own activity" on activity;
 create policy "log own activity" on activity for insert with check (user_id = auth.uid() or is_staff());
+drop policy if exists "staff read activity" on activity;
 create policy "staff read activity" on activity for select using (is_staff());
 
+drop policy if exists "anyone can apply" on applications;
 create policy "anyone can apply" on applications for insert with check (status = 'pending');
+drop policy if exists "staff read applications" on applications;
 create policy "staff read applications" on applications for select using (is_staff());
+drop policy if exists "admin update applications" on applications;
 create policy "admin update applications" on applications for update using (is_admin());
 
+drop policy if exists "staff notes" on staff_notes;
 create policy "staff notes" on staff_notes for all using (is_staff()) with check (is_staff());
 -- push_subs: no policies; only the server (service role key) reads and writes it.
 
 -- ---------- realtime + storage ----------
-alter publication supabase_realtime add table queries, bookings, chats, messages, applications, profiles;
+do $$ declare t text; begin
+  foreach t in array array['queries','bookings','chats','messages','applications','profiles'] loop
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
 
 insert into storage.buckets (id, name, public) values ('media', 'media', true) on conflict (id) do nothing;
+drop policy if exists "signed-in users upload" on storage.objects;
 create policy "signed-in users upload" on storage.objects for insert to authenticated with check (bucket_id = 'media');
+drop policy if exists "public read media" on storage.objects;
 create policy "public read media" on storage.objects for select using (bucket_id = 'media');
 
 -- ---------- default site settings ----------
